@@ -11,6 +11,8 @@
                         <group>
                             <field name="dist_include" widget="boolean_toggle"/>
                             <field name="dist_type" invisible="not dist_include"/>
+                            <field name="dist_apply_split" widget="boolean_toggle" invisible="not dist_include"/>
+                            <field name="dist_no_department" widget="boolean_toggle" invisible="not dist_include"/>
                         </group>
                         <group invisible="not dist_include" string="Default Account (all departments)">
                             <field name="dist_gl_code" placeholder="e.g. 601110"/>
@@ -19,6 +21,12 @@
                     </group>
                     <div class="text-muted" invisible="dist_include">
                         This salary rule is not distributed and gets no journal entry.
+                    </div>
+                    <div class="text-muted" invisible="not dist_include or dist_apply_split">
+                        The Distribution Rules are not applied: 100% of this salary rule stays on the employee's own department.
+                    </div>
+                    <div class="text-muted" invisible="not dist_include or not dist_no_department">
+                        Single entry: the journal entry has two lines only, this rule's default account and the payable.
                     </div>
                     <div invisible="not dist_include">
                         <separator string="Department Exceptions"/>
@@ -55,10 +63,28 @@
                 <field name="category_id" readonly="1"/>
                 <field name="dist_include" widget="boolean_toggle" string="Include"/>
                 <field name="dist_type" readonly="not dist_include"/>
+                <field name="dist_apply_split" widget="boolean_toggle" string="Apply Distribution Rules" readonly="not dist_include"/>
+                <field name="dist_no_department" widget="boolean_toggle" string="Single Entry" readonly="not dist_include"/>
                 <field name="dist_gl_code" readonly="not dist_include"/>
                 <field name="dist_sys_code" readonly="not dist_include"/>
                 <field name="dist_department_account_ids" string="Exceptions" widget="many2many_tags" readonly="1" optional="show"/>
             </tree>
+        </field>
+    </record>
+
+    <record id="hr_salary_rule_search_salary_distribution" model="ir.ui.view">
+        <field name="name">hr.salary.rule.search.salary.distribution</field>
+        <field name="model">hr.salary.rule</field>
+        <field name="inherit_id" ref="hr_payroll.view_hr_rule_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter string="Included in Distribution" name="dist_included" domain="[('dist_include', '=', True)]"/>
+                <filter string="Not Included" name="dist_not_included" domain="[('dist_include', '=', False)]"/>
+                <separator/>
+                <filter string="Apply Distribution Rules" name="dist_apply_split" domain="[('dist_apply_split', '=', True)]"/>
+                <filter string="Single Entry" name="dist_no_department" domain="[('dist_no_department', '=', True)]"/>
+            </xpath>
         </field>
     </record>
 

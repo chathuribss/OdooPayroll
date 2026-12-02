@@ -154,25 +154,25 @@ class SalaryDistribution(models.Model):
     # Computation
     # ------------------------------------------------------------------
     def _prepare_distribution_lines(self, slips):
-        """Split every distributable payslip line of each employee between the departments
-        configured on the employee; whatever is left stays on the employee's own department."""
+        """Every payslip line of a salary rule included in the distribution is charged to the
+        employee's own department. For the rules with "Apply Distribution Rules" it is first split
+        between the departments configured on the employee; the rest stays on the own department."""
         self.ensure_one()
         currency = self.currency_id
         vals_list = []
-        rule_types = {}
+        rule_types = self._get_batch_rule_types(slips)
         for slip in slips:
             employee = slip.employee_id
             home_department = employee.department_id
-            splits = employee._get_salary_distribution_splits()
-            home_percentage = 100.0 - sum(split[1] for split in splits)
+            employee_splits = employee._get_salary_distribution_splits()
             for payslip_line in slip.line_ids:
                 rule = payslip_line.salary_rule_id
-                if rule not in rule_types:
-                    rule_types[rule] = rule._get_distribution_type()
-                dist_type = rule_types[rule]
+                dist_type = rule_types.get(rule, "none")
                 if dist_type == "none" or currency.is_zero(payslip_line.total):
                     continue
                 amount = payslip_line.total if dist_type == "earning" else abs(payslip_line.total)
+                splits = employee_splits if rule.dist_apply_split else []
+                home_percentage = 100.0 - sum(split[1] for split in splits)
                 common = {
                     "distribution_id": self.id,
                     "payslip_id": slip.id,
@@ -209,6 +209,21 @@ class SalaryDistribution(models.Model):
                     ))
         return vals_list
 
+    @api.model
+    def _get_batch_rule_types(self, slips):
+        """Return {salary rule: "earning" / "deduction" / "none"}. An included rule of an unknown
+        category is an earning when its batch total is positive, otherwise a deduction."""
+        types, totals = {}, defaultdict(float)
+        for payslip_line in slips.line_ids:
+            rule = payslip_line.salary_rule_id
+            if rule not in types:
+                types[rule] = rule._get_distribution_type()
+            totals[rule] += payslip_line.total
+        for rule, dist_type in types.items():
+            if dist_type == "sign":
+                types[rule] = "earning" if totals[rule] >= 0 else "deduction"
+        return types
+
     def _prepare_journal_lines(self):
         """One balanced journal entry per salary rule, like the accounting salary sheet:
         earnings debit each department and credit the payable,
@@ -233,6 +248,16 @@ class SalaryDistribution(models.Model):
                 **self._debit_credit(total, debit_side=dist_type == "deduction"),
             }
             department_vals = []
+            if rule.dist_no_department:
+                # single entry: one line on the rule account for the batch total
+                department_vals.append({
+                    **self._account_vals(rule.dist_gl_code, rule.dist_sys_code, rule.name),
+                    "department_id": False,
+                    "project_code": structure.dist_payable_project_code or "",
+                    "sbu_code": structure.dist_payable_sbu_code or "",
+                    **self._debit_credit(total, debit_side=dist_type == "earning"),
+                })
+                dept_amounts = {}
             for department, amount in dept_amounts.items():
                 department_vals.append({
                     **self._account_vals(

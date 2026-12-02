@@ -11,9 +11,21 @@ class HrSalaryRule(models.Model):
 
     dist_include = fields.Boolean(
         string="Include in Distribution",
-        default=True,
-        help="Only the salary rules with this option are distributed between departments "
-        "and get a journal entry. Untick it for rules like Gross, Net, EPF, ETF ...",
+        default=False,
+        help="Only the salary rules with this option get a journal entry in the distribution. "
+        "Leave it off for rules like Gross, Net ...",
+    )
+    dist_apply_split = fields.Boolean(
+        string="Apply Distribution Rules",
+        default=False,
+        help="Split this salary rule between departments with the Distribution Rules and the employee "
+        "specific percentages (e.g. Basic Salary). Off: 100% stays on the employee's own department.",
+    )
+    dist_no_department = fields.Boolean(
+        string="Single Entry (No Departments)",
+        default=False,
+        help="The journal entry of this salary rule has only two lines: the rule account and the payable, "
+        "for the batch total, instead of one line per department.",
     )
     dist_type = fields.Selection(
         [
@@ -24,8 +36,8 @@ class HrSalaryRule(models.Model):
         string="Distribution Type",
         default="auto",
         required=True,
-        help="Automatic: Basic / Allowance categories are treated as earnings, Deduction category as "
-        "deductions, any other category (Gross, Net, EPF, ETF ...) is skipped.",
+        help="Automatic: Basic / Allowance categories are earnings, the Deduction category is a deduction. "
+        "Any other category is an earning when the batch total is positive and a deduction when it is negative.",
     )
     dist_gl_code = fields.Char(string="GL Account Code", help="Default account of every department, e.g. 601110")
     dist_sys_code = fields.Char(string="SYS Code", help="SAP B1 account code, e.g. _SYS00000002427")
@@ -34,7 +46,8 @@ class HrSalaryRule(models.Model):
     )
 
     def _get_distribution_type(self):
-        """Return "earning", "deduction" or "none" (not distributed)."""
+        """Return "earning", "deduction", "none" (not included) or "sign"
+        (included, category unknown: decided by the sign of the batch total)."""
         self.ensure_one()
         if not self.dist_include:
             return "none"
@@ -48,7 +61,7 @@ class HrSalaryRule(models.Model):
             if code in DEDUCTION_CATEGORY_CODES:
                 return "deduction"
             category = category.parent_id
-        return "none"
+        return "sign"
 
     def _get_distribution_account(self, department):
         """Return (gl_code, sys_code) of this rule for the department:
