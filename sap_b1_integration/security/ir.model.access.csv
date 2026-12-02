@@ -1,0 +1,8 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_sap_b1_connection_admin,sap.b1.connection.admin,model_sap_b1_connection,base.group_system,1,1,1,1
+access_sap_b1_connection_payroll,sap.b1.connection.payroll,model_sap_b1_connection,hr_payroll.group_hr_payroll_user,1,0,0,0
+access_sap_b1_session_admin,sap.b1.session.admin,model_sap_b1_session,base.group_system,1,1,1,1
+access_sap_b1_session_payroll,sap.b1.session.payroll,model_sap_b1_session,hr_payroll.group_hr_payroll_user,1,0,0,0
+access_sap_b1_api_log_admin,sap.b1.api.log.admin,model_sap_b1_api_log,base.group_system,1,1,1,1
+access_sap_b1_api_log_payroll,sap.b1.api.log.payroll,model_sap_b1_api_log,hr_payroll.group_hr_payroll_user,1,0,0,0
+access_sap_b1_journal_entry_payroll,sap.b1.journal.entry.payroll,model_sap_b1_journal_entry,hr_payroll.group_hr_payroll_user,1,1,1,1

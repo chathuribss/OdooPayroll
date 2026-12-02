@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sap_journal_entry_view_form" model="ir.ui.view">
+        <field name="name">sap.b1.journal.entry.form</field>
+        <field name="model">sap.b1.journal.entry</field>
+        <field name="arch" type="xml">
+            <form string="SAP Journal Entry" create="0">
+                <header>
+                    <button name="action_post" string="Post to SAP" type="object" class="oe_highlight"
+                            invisible="state == 'posted'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Posted" bg_color="text-bg-success" invisible="state != 'posted'"/>
+                    <widget name="web_ribbon" title="Error" bg_color="text-bg-danger" invisible="state != 'error'"/>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <div class="alert alert-danger" role="alert" invisible="state != 'error'">
+                        <field name="error_message"/>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="distribution_id" readonly="1"/>
+                            <field name="salary_rule_id" readonly="1"/>
+                            <field name="posting_date" readonly="state == 'posted'"/>
+                            <field name="memo" readonly="state == 'posted'"/>
+                            <field name="amount"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="sap_jdt_num"/>
+                            <field name="sap_number"/>
+                            <field name="posted_date"/>
+                            <field name="reference"/>
+                            <field name="connection_id" readonly="state == 'posted'"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="lines" string="Journal Lines">
+                            <field name="line_ids">
+                                <tree>
+                                    <field name="gl_code"/>
+                                    <field name="sys_code"/>
+                                    <field name="gl_name"/>
+                                    <field name="debit" sum="Debit"/>
+                                    <field name="credit" sum="Credit"/>
+                                    <field name="project_code"/>
+                                    <field name="sbu_code"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page name="payload" string="JSON to SAP">
+                            <field name="payload_preview" widget="ace" options="{'mode': 'js'}"/>
+                        </page>
+                        <page name="logs" string="API Logs">
+                            <field name="log_ids">
+                                <tree>
+                                    <field name="request_date"/>
+                                    <field name="method"/>
+                                    <field name="endpoint"/>
+                                    <field name="note"/>
+                                    <field name="status" widget="badge" decoration-success="status == 'success'"
+                                           decoration-danger="status != 'success'"/>
+                                    <field name="status_code"/>
+                                    <field name="error_message"/>
+                                </tree>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="sap_journal_entry_view_tree" model="ir.ui.view">
+        <field name="name">sap.b1.journal.entry.tree</field>
+        <field name="model">sap.b1.journal.entry</field>
+        <field name="arch" type="xml">
+            <tree create="0" decoration-danger="state == 'error'" decoration-muted="state == 'posted'">
+                <field name="distribution_id"/>
+                <field name="salary_rule_id"/>
+                <field name="posting_date"/>
+                <field name="memo"/>
+                <field name="amount" sum="Total"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="sap_jdt_num"/>
+                <field name="state" widget="badge" decoration-success="state == 'posted'"
+                       decoration-danger="state == 'error'" decoration-info="state == 'to_post'"/>
+                <field name="error_message" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="sap_journal_entry_view_search" model="ir.ui.view">
+        <field name="name">sap.b1.journal.entry.search</field>
+        <field name="model">sap.b1.journal.entry</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="distribution_id"/>
+                <field name="salary_rule_id"/>
+                <field name="sap_jdt_num"/>
+                <filter name="to_post" string="To Post" domain="[('state', '=', 'to_post')]"/>
+                <filter name="error" string="Errors" domain="[('state', '=', 'error')]"/>
+                <filter name="posted" string="Posted" domain="[('state', '=', 'posted')]"/>
+                <separator/>
+                <filter name="posting_date" string="Posting Date" date="posting_date"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_distribution" string="Distribution" context="{'group_by': 'distribution_id'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_month" string="Month" context="{'group_by': 'posting_date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_sap_journal_entry" model="ir.actions.act_window">
+        <field name="name">SAP Journal Entries</field>
+        <field name="res_model">sap.b1.journal.entry</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="sap_journal_entry_view_search"/>
+        <field name="context">{'search_default_group_distribution': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing posted to SAP yet</p>
+            <p>Open a validated distribution and click <b>Post to SAP</b>.</p>
+        </field>
+    </record>
+
+    <record id="action_sap_journal_entry_post" model="ir.actions.server">
+        <field name="name">Post to SAP</field>
+        <field name="model_id" ref="model_sap_b1_journal_entry"/>
+        <field name="binding_model_id" ref="model_sap_b1_journal_entry"/>
+        <field name="binding_view_types">list</field>
+        <field name="state">code</field>
+        <field name="code">action = records.action_post()</field>
+    </record>
+</odoo>

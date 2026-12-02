@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_sap_root"
+              name="SAP B1"
+              web_icon="sap_b1_integration,static/description/icon.png"
+              groups="hr_payroll.group_hr_payroll_user,base.group_system"
+              sequence="77"/>
+
+    <menuitem id="menu_sap_journal_entry"
+              name="Journal Entries"
+              parent="menu_sap_root"
+              action="action_sap_journal_entry"
+              sequence="10"/>
+
+    <menuitem id="menu_sap_api_log"
+              name="API Logs"
+              parent="menu_sap_root"
+              action="action_sap_api_log"
+              sequence="20"/>
+
+    <menuitem id="menu_sap_config"
+              name="Configuration"
+              parent="menu_sap_root"
+              sequence="90"/>
+
+    <menuitem id="menu_sap_connection"
+              name="SAP Logins"
+              parent="menu_sap_config"
+              action="action_sap_connection"
+              groups="base.group_system"
+              sequence="10"/>
+
+    <menuitem id="menu_sap_session"
+              name="Sessions"
+              parent="menu_sap_config"
+              action="action_sap_session"
+              groups="base.group_system"
+              sequence="20"/>
+
+    <!-- shortcut from the Distribution app -->
+    <menuitem id="menu_distribution_sap_journal_entry"
+              name="SAP Journal Entries"
+              parent="salary_distribution.menu_salary_distribution_root"
+              action="action_sap_journal_entry"
+              sequence="40"/>
+</odoo>

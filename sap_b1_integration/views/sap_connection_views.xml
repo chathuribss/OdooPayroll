@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sap_connection_view_form" model="ir.ui.view">
+        <field name="name">sap.b1.connection.form</field>
+        <field name="model">sap.b1.connection</field>
+        <field name="arch" type="xml">
+            <form string="SAP B1 Login">
+                <header>
+                    <button name="action_test_connection" string="Test Connection" type="object" class="oe_highlight"/>
+                    <button name="action_reset_attempts" string="Reset Failed Logins" type="object"
+                            invisible="failed_attempts == 0" groups="base.group_system"/>
+                    <button name="action_logout" string="Close Sessions" type="object"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_logs" type="object" class="oe_stat_button" icon="fa-list-alt">
+                            <field name="log_count" widget="statinfo" string="API Logs"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <div class="alert alert-danger" role="alert" invisible="not is_blocked">
+                        <strong>Login blocked</strong> after too many failed attempts.
+                        Check the credentials, then click <b>Reset Failed Logins</b>.
+                    </div>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. SAP B1 Live"/></h1>
+                    </div>
+                    <group>
+                        <group string="Service Layer">
+                            <field name="base_url" placeholder="https://sap-server:50000/b1s/v1"/>
+                            <field name="company_db" placeholder="e.g. PBSS_LIVE"/>
+                            <field name="username"/>
+                            <field name="password" password="True"/>
+                        </group>
+                        <group string="Connection">
+                            <field name="verify_ssl"/>
+                            <field name="timeout"/>
+                            <field name="max_attempts"/>
+                            <field name="failed_attempts"/>
+                            <field name="last_login_date"/>
+                            <field name="is_blocked" invisible="1"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="journal" string="Journal Entry Mapping">
+                            <group>
+                                <group>
+                                    <field name="send_project"/>
+                                    <field name="sbu_field"/>
+                                </group>
+                                <group>
+                                    <div class="text-muted" colspan="2">
+                                        Each journal line is sent with <b>AccountCode</b> = SYS Code,
+                                        <b>Debit</b>, <b>Credit</b>, <b>LineMemo</b> = Entry Name,
+                                        <b>ProjectCode</b> = Project and the SBU in the field selected here.
+                                    </div>
+                                </group>
+                            </group>
+                        </page>
+                        <page name="sessions" string="Sessions">
+                            <field name="session_ids" readonly="1">
+                                <tree>
+                                    <field name="login_time"/>
+                                    <field name="expires_at"/>
+                                    <field name="version"/>
+                                    <field name="is_active" widget="boolean"/>
+                                </tree>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="sap_connection_view_tree" model="ir.ui.view">
+        <field name="name">sap.b1.connection.tree</field>
+        <field name="model">sap.b1.connection</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="company_db"/>
+                <field name="username"/>
+                <field name="base_url"/>
+                <field name="last_login_date"/>
+                <field name="is_blocked" widget="boolean"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_sap_connection" model="ir.actions.act_window">
+        <field name="name">SAP Logins</field>
+        <field name="res_model">sap.b1.connection</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Configure the SAP Business One login</p>
+            <p>Enter the Service Layer URL, Company DB, user and password, then click <b>Test Connection</b>.</p>
+        </field>
+    </record>
+</odoo>

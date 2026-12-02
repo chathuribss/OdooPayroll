@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sap_session_view_tree" model="ir.ui.view">
+        <field name="name">sap.b1.session.tree</field>
+        <field name="model">sap.b1.session</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0">
+                <field name="connection_id"/>
+                <field name="company_db"/>
+                <field name="user_name"/>
+                <field name="login_time"/>
+                <field name="expires_at"/>
+                <field name="session_timeout"/>
+                <field name="version" optional="hide"/>
+                <field name="is_active" widget="boolean"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_sap_session" model="ir.actions.act_window">
+        <field name="name">SAP Sessions</field>
+        <field name="res_model">sap.b1.session</field>
+        <field name="view_mode">tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No SAP session</p>
+            <p>Sessions are opened automatically when Odoo calls SAP and re-used until they expire.</p>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="salary_distribution_view_form_sap" model="ir.ui.view">
+        <field name="name">salary.distribution.form.sap</field>
+        <field name="model">salary.distribution</field>
+        <field name="inherit_id" ref="salary_distribution.salary_distribution_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_validate']" position="after">
+                <button name="action_post_to_sap" string="Post to SAP" type="object" class="oe_highlight"
+                        icon="fa-cloud-upload" invisible="state != 'validated' or sap_status == 'posted'"
+                        confirm="Post the journal entries of this distribution to SAP B1?"/>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_open_sap_entries" type="object" class="oe_stat_button" icon="fa-cloud"
+                        invisible="not sap_entry_count">
+                    <field name="sap_entry_count" widget="statinfo" string="SAP Entries"/>
+                </button>
+            </xpath>
+            <xpath expr="//field[@name='total_deduction']" position="after">
+                <field name="sap_posting_date" placeholder="Last day of the batch"
+                       invisible="state == 'draft'" readonly="sap_status == 'posted'"/>
+                <field name="sap_status" widget="badge" invisible="state != 'validated'"
+                       decoration-success="sap_status == 'posted'" decoration-danger="sap_status == 'error'"
+                       decoration-warning="sap_status == 'partial'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="salary_distribution_view_tree_sap" model="ir.ui.view">
+        <field name="name">salary.distribution.tree.sap</field>
+        <field name="model">salary.distribution</field>
+        <field name="inherit_id" ref="salary_distribution.salary_distribution_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='state']" position="after">
+                <field name="sap_status" widget="badge" decoration-success="sap_status == 'posted'"
+                       decoration-danger="sap_status == 'error'" decoration-warning="sap_status == 'partial'"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

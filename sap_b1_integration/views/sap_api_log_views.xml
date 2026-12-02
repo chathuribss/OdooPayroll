@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sap_api_log_view_form" model="ir.ui.view">
+        <field name="name">sap.b1.api.log.form</field>
+        <field name="model">sap.b1.api.log</field>
+        <field name="arch" type="xml">
+            <form string="SAP API Log" create="0" edit="0">
+                <header>
+                    <button name="action_open_record" string="Open Related Record" type="object"
+                            invisible="not res_model or not res_id"/>
+                    <field name="status" widget="statusbar" statusbar_visible="success,error"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="method" class="oe_inline"/> <field name="endpoint" class="oe_inline"/></h1>
+                        <h3 invisible="not sap_doc_entry">SAP <field name="sap_doc_entry" class="oe_inline"/></h3>
+                    </div>
+                    <group>
+                        <group string="Request">
+                            <field name="connection_id"/>
+                            <field name="request_date"/>
+                            <field name="note"/>
+                            <field name="res_model"/>
+                            <field name="res_id"/>
+                        </group>
+                        <group string="Response">
+                            <field name="status" widget="badge" decoration-success="status == 'success'"
+                                   decoration-danger="status in ('error', 'timeout')" decoration-warning="status == 'auth_error'"/>
+                            <field name="status_code"/>
+                            <field name="response_date"/>
+                            <field name="duration_ms"/>
+                            <field name="sap_doc_entry"/>
+                            <field name="sap_doc_num"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="error" string="Error" invisible="not error_message">
+                            <field name="error_message"/>
+                        </page>
+                        <page name="request" string="Request">
+                            <field name="request_payload" widget="ace" options="{'mode': 'js'}"/>
+                        </page>
+                        <page name="response" string="Response">
+                            <field name="response_data" widget="ace" options="{'mode': 'js'}"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="sap_api_log_view_tree" model="ir.ui.view">
+        <field name="name">sap.b1.api.log.tree</field>
+        <field name="model">sap.b1.api.log</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" decoration-danger="status in ('error', 'timeout', 'auth_error')">
+                <field name="request_date"/>
+                <field name="method"/>
+                <field name="endpoint"/>
+                <field name="note" optional="show"/>
+                <field name="status" widget="badge" decoration-success="status == 'success'"
+                       decoration-danger="status in ('error', 'timeout')" decoration-warning="status == 'auth_error'"/>
+                <field name="status_code" optional="show"/>
+                <field name="duration_ms" optional="show"/>
+                <field name="sap_doc_entry" optional="show"/>
+                <field name="connection_id" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="sap_api_log_view_search" model="ir.ui.view">
+        <field name="name">sap.b1.api.log.search</field>
+        <field name="model">sap.b1.api.log</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="endpoint"/>
+                <field name="note"/>
+                <field name="sap_doc_entry"/>
+                <filter name="success" string="Success" domain="[('status', '=', 'success')]"/>
+                <filter name="errors" string="Errors" domain="[('status', 'in', ('error', 'timeout', 'auth_error'))]"/>
+                <separator/>
+                <filter name="request_date" string="Date" date="request_date"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>
+                    <filter name="group_endpoint" string="Endpoint" context="{'group_by': 'endpoint'}"/>
+                    <filter name="group_day" string="Day" context="{'group_by': 'request_date:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_sap_api_log" model="ir.actions.act_window">
+        <field name="name">API Logs</field>
+        <field name="res_model">sap.b1.api.log</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="sap_api_log_view_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No call to SAP yet</p>
+            <p>Every request sent to SAP B1 and its answer is logged here.</p>
+        </field>
+    </record>
+</odoo>
