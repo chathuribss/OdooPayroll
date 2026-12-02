@@ -163,7 +163,7 @@ class SalaryDistribution(models.Model):
         rule_types = self._get_batch_rule_types(slips)
         for slip in slips:
             employee = slip.employee_id
-            home_department = employee.department_id
+            home_department = employee._get_salary_journal_department()
             employee_splits = employee._get_salary_distribution_splits()
             for payslip_line in slip.line_ids:
                 rule = payslip_line.salary_rule_id

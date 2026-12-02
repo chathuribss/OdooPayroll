@@ -45,6 +45,15 @@ class HrEmployeeSalaryDistribution(models.Model):
 class HrEmployee(models.Model):
     _inherit = "hr.employee"
 
+    salary_journal_department_id = fields.Many2one(
+        "hr.department",
+        string="Salary Journal Department",
+        groups="hr.group_hr_user",
+        tracking=True,
+        help="Department charged in the salary journal entries for this employee (journal entry name, "
+        "project, SBU and accounts). The percentage not distributed stays on this department. "
+        "Empty: the employee's department is used.",
+    )
     salary_distribution_ids = fields.One2many(
         "hr.employee.salary.distribution",
         "employee_id",
@@ -90,6 +99,13 @@ class HrEmployee(models.Model):
             distributed = sum(split[1] for split in employee._get_salary_distribution_splits())
             employee.salary_distributed_percentage = distributed
             employee.salary_home_percentage = 100.0 - distributed
+
+    def _get_salary_journal_department(self):
+        """Department charged in the salary journal: the Salary Journal Department,
+        otherwise the employee's department."""
+        self.ensure_one()
+        employee = self.sudo()
+        return employee.salary_journal_department_id or employee.department_id
 
     def _get_salary_distribution_splits(self):
         """Return [(department, percentage, distribution rule or False)] combining the employee

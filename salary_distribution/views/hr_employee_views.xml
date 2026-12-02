@@ -10,9 +10,11 @@
                     <div class="alert alert-info mb-3" role="status">
                         Add one or more <b>Distribution Rules</b> and/or <b>Employee Specific</b> departments.
                         All of them are applied together (maximum 100% in total);
-                        the remaining percentage stays with the employee's own department.
+                        the remaining percentage stays with the employee's Salary Journal Department.
                     </div>
                     <group>
+                        <field name="salary_journal_department_id" options="{'no_create': True}"
+                               placeholder="Empty: the employee's department"/>
                         <field name="salary_distribution_rule_ids" widget="many2many_tags"
                                options="{'no_quick_create': True}" placeholder="Select distribution rules..."/>
                     </group>
