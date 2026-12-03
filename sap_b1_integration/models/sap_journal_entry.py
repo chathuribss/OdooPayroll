@@ -9,7 +9,8 @@ COMMENTS_SIZE = 254
 NUM_AT_CARD_SIZE = 100
 ITEM_DESCRIPTION_SIZE = 100
 
-DOC_TYPES = [("voucher", "Journal Voucher"), ("ap_invoice", "AP Invoice")]
+DOC_TYPES = [("voucher", "Journal Voucher"), ("ap_invoice", "AP Invoice Draft")]
+AP_INVOICE_OBJECT = "18"  # oPurchaseInvoices
 
 
 class SapJournalEntry(models.Model):
@@ -25,7 +26,8 @@ class SapJournalEntry(models.Model):
     )
     salary_rule_id = fields.Many2one("hr.salary.rule", string="Salary Rule", required=True)
     doc_type = fields.Selection(DOC_TYPES, string="SAP Document", default="voucher", required=True,
-                                help="Journal Voucher (JournalVouchersService_Add) or AP Invoice (PurchaseInvoices).")
+                                help="Journal Voucher (JournalVouchersService_Add) or AP invoice draft (Drafts, DocObjectCode 18), "
+        "posted manually by the SAP team.")
     supplier_code = fields.Char(string="Supplier Code", help="SAP B1 business partner code of the AP invoice.")
     connection_id = fields.Many2one("sap.b1.connection", string="SAP Login")
     company_id = fields.Many2one(related="distribution_id.company_id", store=True)
@@ -42,8 +44,8 @@ class SapJournalEntry(models.Model):
         tracking=True,
     )
     sap_jdt_num = fields.Char(string="SAP Doc Entry", tracking=True,
-                              help="DocEntry of the AP invoice in SAP (journal vouchers return no number).")
-    sap_number = fields.Char(string="SAP Doc Number", help="DocNum of the AP invoice in SAP.")
+                              help="DocEntry of the AP invoice draft in SAP (journal vouchers return no number).")
+    sap_number = fields.Char(string="SAP Doc Number", help="DocNum of the AP invoice draft in SAP.")
     posted_date = fields.Datetime(readonly=True)
     error_message = fields.Text()
     log_ids = fields.Many2many("sap.b1.api.log", compute="_compute_log_ids", string="API Logs")
@@ -139,8 +141,8 @@ class SapJournalEntry(models.Model):
         }}}
 
     def _prepare_ap_invoice_payload(self, connection):
-        """PurchaseInvoices (service type): one document line per journal line except the payable side,
-        which SAP replaces by the supplier account."""
+        """AP invoice draft (Drafts, DocObjectCode 18, service type), posted manually by the SAP team:
+        one document line per journal line except the payable side, which SAP replaces by the supplier account."""
         if not (self.supplier_code or "").strip():
             raise UserError(_("%s is an AP invoice without Supplier Code.", self.name))
         lines = []
@@ -160,6 +162,7 @@ class SapJournalEntry(models.Model):
         date = fields.Date.to_string(self.posting_date)
         return {
             "CardCode": self.supplier_code.strip(),
+            "DocObjectCode": AP_INVOICE_OBJECT,
             "DocType": "dDocument_Service",
             "DocDate": date,
             "DocDueDate": date,
@@ -172,20 +175,27 @@ class SapJournalEntry(models.Model):
     # ------------------------------------------------------------------
     # Posting
     # ------------------------------------------------------------------
-    def _find_in_sap(self):
-        """Return the SAP AP invoice already created for this key (lost answer, double click ...).
-        Journal vouchers cannot be searched in the Service Layer."""
-        self.ensure_one()
-        if self.doc_type != "ap_invoice":
-            return None
+    def _sap_search(self, endpoint):
         result = self.connection_id._request(
-            "PurchaseInvoices?$select=DocEntry,DocNum&$filter=NumAtCard eq '%s' and Cancelled eq 'tNO'"
-            % self.reference,
-            "GET", res_model=self._name, res_id=self.id, note=_("Duplicate check"),
-        )
+            endpoint, "GET", res_model=self._name, res_id=self.id, note=_("Duplicate check"))
         if result["ok"] and isinstance(result["data"], dict) and result["data"].get("value"):
             return result["data"]["value"][0]
         return None
+
+    def _find_in_sap(self):
+        """Return the SAP document already created for this Odoo key (lost answer, posted twice ...).
+        - AP invoice: a draft with this key (NumAtCard), or the AP invoice the SAP team posted from it
+          (not cancelled).
+        - Journal voucher: the journal entry the SAP team posted from it (Reference3). A voucher that is not
+          posted yet cannot be searched in the Service Layer."""
+        self.ensure_one()
+        key = self.reference.replace("'", "''")
+        if self.doc_type == "ap_invoice":
+            return (self._sap_search("Drafts?$select=DocEntry,DocNum&$filter=NumAtCard eq '%s'" % key)
+                    or self._sap_search("PurchaseInvoices?$select=DocEntry,DocNum&$filter=NumAtCard eq '%s' "
+                                        "and Cancelled eq 'tNO'" % key))
+        return self._sap_search("JournalEntries?$select=JdtNum,Number&$filter=Reference3 eq '%s'"
+                                % key[:REFERENCE3_SIZE])
 
     def _post(self):
         for entry in self.filtered(lambda e: e.state != "posted"):
@@ -199,15 +209,20 @@ class SapJournalEntry(models.Model):
             if existing:
                 entry._set_posted(existing, _("Already in SAP, linked without posting again."))
                 continue
-            endpoint = "PurchaseInvoices" if entry.doc_type == "ap_invoice" else "JournalVouchersService_Add"
+            endpoint = "Drafts" if entry.doc_type == "ap_invoice" else "JournalVouchersService_Add"
             result = entry.connection_id._request(
                 endpoint, "POST", payload, res_model=entry._name, res_id=entry.id, note=entry.name,
             )
             if result["ok"]:
                 entry._set_posted(result["data"] or {})
             else:
-                entry.write({"state": "error", "error_message": result.get("error")})
-                entry.message_post(body=_("SAP posting failed: %s", result.get("error")))
+                error = result.get("error") or ""
+                if not result.get("status_code"):
+                    # no answer from SAP: the document may have been created anyway
+                    error = _("%s\nSAP did not answer: check in SAP that the document was not created "
+                              "before posting again.", error)
+                entry.write({"state": "error", "error_message": error})
+                entry.message_post(body=_("SAP posting failed: %s", error))
 
     def _set_posted(self, data, note=None):
         data = data if isinstance(data, dict) else {}
@@ -221,7 +236,8 @@ class SapJournalEntry(models.Model):
         if note:
             body = note
         elif self.doc_type == "ap_invoice":
-            body = _("AP invoice created in SAP B1, document %s.", self.sap_number or self.sap_jdt_num)
+            body = _("AP invoice draft created in SAP B1 (draft %s), to be posted by the SAP team.",
+                     self.sap_number or self.sap_jdt_num)
         else:
             body = _("Journal voucher added in SAP B1.")
         self.message_post(body=body)

@@ -49,6 +49,7 @@ class SapConnection(models.Model):
 
     ap_vat_group = fields.Char(
         string="AP Invoice Tax Code",
+        default="EX",
         help="SAP tax code (VatGroup) sent on every AP invoice line, e.g. an exempt code for EPF / ETF. "
         "Empty: SAP uses the default tax code of the supplier / account.",
     )
