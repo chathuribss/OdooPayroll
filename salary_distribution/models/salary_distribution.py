@@ -94,7 +94,7 @@ class SalaryDistribution(models.Model):
             if missing:
                 raise UserError(_(
                     "Some journal lines have no GL Account Code or SYS Code:\n%s\n\nSet them on the salary rule "
-                    "(or its Department Exceptions) or on the salary structure for the payable, then Recompute.",
+                    "(or its Department Exceptions, or its Payable Account for the payable), then Recompute.",
                     "\n".join(sorted({
                         "- %s / %s" % (line.salary_rule_id.name,
                                        _("Payable") if line.is_payable else self._department_label(line.department_id))
@@ -235,15 +235,13 @@ class SalaryDistribution(models.Model):
         for rule, dist_type, dept_amounts in self._get_rule_department_amounts():
             remarks = "%s %s" % (rule.name, period)
             total = sum(dept_amounts.values())
-            structure = rule.struct_id
             payable_vals = {
                 **self._account_vals(
-                    structure.dist_payable_gl_code,
-                    structure.dist_payable_sys_code,
-                    structure.dist_payable_gl_name or _("Staff Salary Payable"),
+                    *rule._get_distribution_payable_account(),
+                    rule.dist_payable_gl_name or _("Staff Salary Payable"),
                 ),
-                "project_code": structure.dist_payable_project_code or "",
-                "sbu_code": structure.dist_payable_sbu_code or "",
+                "project_code": rule.dist_payable_project_code or "",
+                "sbu_code": rule.dist_payable_sbu_code or "",
                 "is_payable": True,
                 **self._debit_credit(total, debit_side=dist_type == "deduction"),
             }
@@ -253,8 +251,8 @@ class SalaryDistribution(models.Model):
                 department_vals.append({
                     **self._account_vals(rule.dist_gl_code, rule.dist_sys_code, rule.name),
                     "department_id": False,
-                    "project_code": structure.dist_payable_project_code or "",
-                    "sbu_code": structure.dist_payable_sbu_code or "",
+                    "project_code": rule.dist_payable_project_code or "",
+                    "sbu_code": rule.dist_payable_sbu_code or "",
                     **self._debit_credit(total, debit_side=dist_type == "earning"),
                 })
                 dept_amounts = {}

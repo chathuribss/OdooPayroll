@@ -66,7 +66,7 @@ class SalaryDistribution(models.Model):
         entries = self.sap_entry_ids.filtered(lambda e: e.state != "posted")
         if not entries:
             raise UserError(_("All the journal entries of this distribution are already posted to SAP."))
-        # an account fixed on the salary rule / structure after a failed attempt is taken into account
+        # an account fixed on the salary rule after a failed attempt is taken into account
         self._refresh_journal_accounts(entries.salary_rule_id)
         # posting date may have been changed after a failed attempt
         entries.write({"posting_date": self.sap_posting_date or self.date_end})
@@ -76,9 +76,7 @@ class SalaryDistribution(models.Model):
         for line in self.journal_line_ids.filtered(lambda l: l.salary_rule_id in rules):
             rule = line.salary_rule_id
             if line.is_payable:
-                structure = rule.struct_id
-                vals = self._account_vals(structure.dist_payable_gl_code, structure.dist_payable_sys_code,
-                                          line.gl_name)
+                vals = self._account_vals(*rule._get_distribution_payable_account(), line.gl_name)
             else:
                 vals = self._account_vals(*rule._get_distribution_account(line.department_id), line.gl_name)
             line.write({key: vals[key] for key in ("gl_code", "sys_code", "missing_account")})

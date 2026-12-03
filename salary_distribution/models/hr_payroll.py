@@ -44,6 +44,11 @@ class HrSalaryRule(models.Model):
     dist_department_account_ids = fields.One2many(
         "hr.salary.rule.department.account", "salary_rule_id", string="Department Exceptions"
     )
+    dist_payable_gl_code = fields.Char(string="Payable GL Account Code", help="e.g. 205410")
+    dist_payable_sys_code = fields.Char(string="Payable SYS Code", help="e.g. _SYS00000002354")
+    dist_payable_gl_name = fields.Char(string="Payable GL Account Name", help="e.g. Staff Salary Payable")
+    dist_payable_project_code = fields.Char(string="Payable Project", default="ADMIN")
+    dist_payable_sbu_code = fields.Char(string="Payable SBU", default="0010")
 
     def _get_distribution_type(self):
         """Return "earning", "deduction", "none" (not included) or "sign"
@@ -71,6 +76,11 @@ class HrSalaryRule(models.Model):
         if exception:
             return exception.gl_code, exception.sys_code
         return self.dist_gl_code, self.dist_sys_code
+
+    def _get_distribution_payable_account(self):
+        """Return (gl_code, sys_code) of the payable line of this rule."""
+        self.ensure_one()
+        return self.dist_payable_gl_code, self.dist_payable_sys_code
 
     def _get_distribution_entry_name(self, department):
         """Name of a department journal line, e.g. "PBSS SMB Basic Salary"."""
@@ -105,13 +115,3 @@ class HrSalaryRuleDepartmentAccount(models.Model):
                 raise ValidationError(_(
                     "A department is added more than once in the department exceptions of %s.", rule.name
                 ))
-
-
-class HrPayrollStructure(models.Model):
-    _inherit = "hr.payroll.structure"
-
-    dist_payable_gl_code = fields.Char(string="Payable GL Account Code", help="e.g. 205410")
-    dist_payable_sys_code = fields.Char(string="Payable SYS Code", help="e.g. _SYS00000002354")
-    dist_payable_gl_name = fields.Char(string="Payable GL Account Name", help="e.g. Staff Salary Payable")
-    dist_payable_project_code = fields.Char(string="Payable Project", default="ADMIN")
-    dist_payable_sbu_code = fields.Char(string="Payable SBU", default="0010")
