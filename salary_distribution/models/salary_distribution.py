@@ -232,9 +232,8 @@ class SalaryDistribution(models.Model):
         period = self.date_end.strftime("%B %Y") if self.date_end else ""
         vals_list = []
         sequence = 0
-        journal_lines = self.line_ids.filtered(
-            lambda l: l.salary_rule_id._is_in_distribution_journal(l.employee_id, l.department_id)
-        )
+        filters = {rule: rule._get_distribution_journal_filter() for rule in self.line_ids.salary_rule_id}
+        journal_lines = self.line_ids.filtered(lambda l: filters[l.salary_rule_id](l.employee_id, l.department_id))
         for rule, dist_type, dept_amounts in self._get_rule_department_amounts(journal_lines):
             remarks = "%s %s" % (rule.name, period)
             total = sum(dept_amounts.values())

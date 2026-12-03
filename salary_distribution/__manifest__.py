@@ -1,6 +1,6 @@
 {
     "name": "Distribution",
-    "version": "17.0.1.8.0",
+    "version": "17.0.1.8.1",
     "category": "Human Resources/Payroll",
     "sequence": 1,
     "summary": "Distribute employee salary costs across departments and prepare SAP B1 salary journal entries",

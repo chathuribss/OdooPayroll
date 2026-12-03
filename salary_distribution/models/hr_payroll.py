@@ -59,7 +59,8 @@ class HrSalaryRule(models.Model):
         "salary_rule_id",
         "employee_id",
         string="Journal Employees",
-        help="Only the amounts of these employees go to the journal entry of this salary rule. "
+        help="In the departments of these employees (their Salary Journal Department), only the amounts of "
+        "these employees go to the journal entry of this salary rule. The other departments are not affected. "
         "Empty: all the employees.",
     )
     dist_payable_gl_code = fields.Char(string="Payable GL Account Code", help="e.g. 205410")
@@ -95,12 +96,21 @@ class HrSalaryRule(models.Model):
             return exception.gl_code, exception.sys_code
         return self.dist_gl_code, self.dist_sys_code
 
-    def _is_in_distribution_journal(self, employee, department):
-        """True when the amount of this employee charged to this department goes to the journal entry."""
+    def _get_distribution_journal_filter(self):
+        """Return a function (employee, department) -> bool telling if that amount goes to the journal entry:
+        - the Removal Departments are left out;
+        - the departments of the Journal Employees (their Salary Journal Department) only take the amounts
+          of those employees; every other department takes the amounts of all the employees."""
         self.ensure_one()
-        if self.dist_employee_ids and employee not in self.dist_employee_ids:
-            return False
-        return department not in self.dist_removal_department_ids
+        removed = self.dist_removal_department_ids
+        employees = self.dist_employee_ids
+        restricted = self.env["hr.department"].union(*(e._get_salary_journal_department() for e in employees))
+
+        def keep(employee, department):
+            if department in removed:
+                return False
+            return department not in restricted or employee in employees
+        return keep
 
     def _get_distribution_payable_account(self):
         """Return (gl_code, sys_code) of the payable line of this rule."""
