@@ -153,7 +153,7 @@ class SapJournalEntry(models.Model):
                 **self._dimension_vals(connection, line),
             }
             if (connection.ap_vat_group or "").strip():
-                vals["VatGroup"] = connection.ap_vat_group.strip()
+                vals["TaxCode"] = connection.ap_vat_group.strip()
             lines.append(vals)
         if not lines:
             raise UserError(_("%s has no AP invoice line.", self.name))
