@@ -47,6 +47,12 @@ class SapConnection(models.Model):
         help="SAP field of the journal entry line that receives the SBU code of the department.",
     )
 
+    ap_vat_group = fields.Char(
+        string="AP Invoice Tax Code",
+        help="SAP tax code (VatGroup) sent on every AP invoice line, e.g. an exempt code for EPF / ETF. "
+        "Empty: SAP uses the default tax code of the supplier / account.",
+    )
+
     # status
     last_login_date = fields.Datetime(readonly=True)
     failed_attempts = fields.Integer(readonly=True)

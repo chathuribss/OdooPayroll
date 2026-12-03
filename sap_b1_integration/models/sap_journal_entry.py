@@ -145,12 +145,16 @@ class SapJournalEntry(models.Model):
             raise UserError(_("%s is an AP invoice without Supplier Code.", self.name))
         lines = []
         for line in self.line_ids.filtered(lambda l: not l.is_payable and l.special_side != "credit"):
-            lines.append({
+            vals = {
                 "AccountCode": line.sys_code,
-                "Price": round(line.debit - line.credit, 2),
+                # service documents take the amount from LineTotal (Price is ignored, no quantity)
+                "LineTotal": round(line.debit - line.credit, 2),
                 "ItemDescription": (line.gl_name or "")[:ITEM_DESCRIPTION_SIZE],
                 **self._dimension_vals(connection, line),
-            })
+            }
+            if (connection.ap_vat_group or "").strip():
+                vals["VatGroup"] = connection.ap_vat_group.strip()
+            lines.append(vals)
         if not lines:
             raise UserError(_("%s has no AP invoice line.", self.name))
         date = fields.Date.to_string(self.posting_date)
@@ -175,7 +179,8 @@ class SapJournalEntry(models.Model):
         if self.doc_type != "ap_invoice":
             return None
         result = self.connection_id._request(
-            "PurchaseInvoices?$select=DocEntry,DocNum&$filter=NumAtCard eq '%s'" % self.reference,
+            "PurchaseInvoices?$select=DocEntry,DocNum&$filter=NumAtCard eq '%s' and Cancelled eq 'tNO'"
+            % self.reference,
             "GET", res_model=self._name, res_id=self.id, note=_("Duplicate check"),
         )
         if result["ok"] and isinstance(result["data"], dict) and result["data"].get("value"):
@@ -224,6 +229,14 @@ class SapJournalEntry(models.Model):
     def action_post(self):
         self._post()
         return self._notify_result()
+
+    def action_reset_to_post(self):
+        """Post again a document cancelled in SAP (e.g. posted with a wrong amount)."""
+        for entry in self.filtered(lambda e: e.state == "posted"):
+            entry.message_post(body=_("Reset to post again (SAP document %s was cancelled in SAP).",
+                                      entry.sap_number or entry.sap_jdt_num or "-"))
+            entry.write({"state": "to_post", "sap_jdt_num": False, "sap_number": False, "posted_date": False})
+        return True
 
     def _notify_result(self):
         posted = self.filtered(lambda e: e.state == "posted")

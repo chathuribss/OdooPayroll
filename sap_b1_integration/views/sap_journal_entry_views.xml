@@ -8,6 +8,9 @@
                 <header>
                     <button name="action_post" string="Post to SAP" type="object" class="oe_highlight"
                             invisible="state == 'posted'"/>
+                    <button name="action_reset_to_post" string="Reset to Post Again" type="object"
+                            invisible="state != 'posted'" groups="base.group_system"
+                            confirm="Cancel this document in SAP first. Reset it in Odoo so it can be posted again?"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>

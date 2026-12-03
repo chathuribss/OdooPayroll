@@ -50,6 +50,7 @@
                                 <group>
                                     <field name="send_project"/>
                                     <field name="sbu_field"/>
+                                    <field name="ap_vat_group" placeholder="e.g. exempt tax code"/>
                                 </group>
                                 <group>
                                     <div class="text-muted" colspan="2">
