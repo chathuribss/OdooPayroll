@@ -44,6 +44,24 @@ class HrSalaryRule(models.Model):
     dist_department_account_ids = fields.One2many(
         "hr.salary.rule.department.account", "salary_rule_id", string="Department Exceptions"
     )
+    dist_removal_department_ids = fields.Many2many(
+        "hr.department",
+        "hr_salary_rule_dist_removal_department_rel",
+        "salary_rule_id",
+        "department_id",
+        string="Removal Departments",
+        help="The journal entry of this salary rule is created without these departments "
+        "(their amounts are left out, the payable is reduced accordingly).",
+    )
+    dist_employee_ids = fields.Many2many(
+        "hr.employee",
+        "hr_salary_rule_dist_employee_rel",
+        "salary_rule_id",
+        "employee_id",
+        string="Journal Employees",
+        help="Only the amounts of these employees go to the journal entry of this salary rule. "
+        "Empty: all the employees.",
+    )
     dist_payable_gl_code = fields.Char(string="Payable GL Account Code", help="e.g. 205410")
     dist_payable_sys_code = fields.Char(string="Payable SYS Code", help="e.g. _SYS00000002354")
     dist_payable_gl_name = fields.Char(string="Payable GL Account Name", help="e.g. Staff Salary Payable")
@@ -76,6 +94,13 @@ class HrSalaryRule(models.Model):
         if exception:
             return exception.gl_code, exception.sys_code
         return self.dist_gl_code, self.dist_sys_code
+
+    def _is_in_distribution_journal(self, employee, department):
+        """True when the amount of this employee charged to this department goes to the journal entry."""
+        self.ensure_one()
+        if self.dist_employee_ids and employee not in self.dist_employee_ids:
+            return False
+        return department not in self.dist_removal_department_ids
 
     def _get_distribution_payable_account(self):
         """Return (gl_code, sys_code) of the payable line of this rule."""

@@ -26,6 +26,12 @@
                             <field name="dist_payable_sbu_code"/>
                         </group>
                     </group>
+                    <group invisible="not dist_include" string="Journal Entry Filters">
+                        <field name="dist_removal_department_ids" widget="many2many_tags"
+                               options="{'no_create': True}" placeholder="None: all the departments"/>
+                        <field name="dist_employee_ids" widget="many2many_tags_avatar"
+                               options="{'no_create': True}" placeholder="None: all the employees"/>
+                    </group>
                     <div class="text-muted" invisible="dist_include">
                         This salary rule is not distributed and gets no journal entry.
                     </div>
@@ -75,6 +81,8 @@
                 <field name="dist_gl_code" readonly="not dist_include"/>
                 <field name="dist_sys_code" readonly="not dist_include"/>
                 <field name="dist_department_account_ids" string="Exceptions" widget="many2many_tags" readonly="1" optional="show"/>
+                <field name="dist_removal_department_ids" widget="many2many_tags" readonly="not dist_include" optional="hide"/>
+                <field name="dist_employee_ids" widget="many2many_tags" readonly="not dist_include" optional="hide"/>
             </tree>
         </field>
     </record>

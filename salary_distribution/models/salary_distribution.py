@@ -232,7 +232,10 @@ class SalaryDistribution(models.Model):
         period = self.date_end.strftime("%B %Y") if self.date_end else ""
         vals_list = []
         sequence = 0
-        for rule, dist_type, dept_amounts in self._get_rule_department_amounts():
+        journal_lines = self.line_ids.filtered(
+            lambda l: l.salary_rule_id._is_in_distribution_journal(l.employee_id, l.department_id)
+        )
+        for rule, dist_type, dept_amounts in self._get_rule_department_amounts(journal_lines):
             remarks = "%s %s" % (rule.name, period)
             total = sum(dept_amounts.values())
             payable_vals = {
@@ -296,13 +299,13 @@ class SalaryDistribution(models.Model):
             amount, debit_side = -amount, not debit_side
         return {"debit": amount, "credit": 0.0} if debit_side else {"debit": 0.0, "credit": amount}
 
-    def _get_rule_department_amounts(self):
+    def _get_rule_department_amounts(self, lines=None):
         """Return [(rule, dist_type, {department: amount})] ordered by rule sequence
         with departments ordered by their journal sequence."""
         self.ensure_one()
         grouped = defaultdict(lambda: defaultdict(float))
         types = {}
-        for line in self.line_ids:
+        for line in self.line_ids if lines is None else lines:
             grouped[line.salary_rule_id][line.department_id] += line.amount
             types[line.salary_rule_id] = line.dist_type
         result = []
