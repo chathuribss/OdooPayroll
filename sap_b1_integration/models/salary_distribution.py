@@ -50,6 +50,7 @@ class SalaryDistribution(models.Model):
             vals_list.append({
                 "distribution_id": self.id,
                 "salary_rule_id": rule.id,
+                **self._sap_document_vals(rule),
                 "sequence": sequence,
                 "posting_date": self.sap_posting_date or self.date_end,
                 "memo": lines[:1].remarks,
@@ -57,6 +58,13 @@ class SalaryDistribution(models.Model):
                 "reference": "OD-SD%s-R%s" % (self.id, rule.id),
             })
         return self.env["sap.b1.journal.entry"].create(vals_list)
+
+    @api.model
+    def _sap_document_vals(self, rule):
+        """AP invoice of the supplier or journal voucher, from the salary rule."""
+        if rule.dist_ap_invoice:
+            return {"doc_type": "ap_invoice", "supplier_code": (rule.dist_supplier_code or "").strip()}
+        return {"doc_type": "voucher", "supplier_code": False}
 
     def action_post_to_sap(self):
         self.ensure_one()
@@ -68,8 +76,10 @@ class SalaryDistribution(models.Model):
             raise UserError(_("All the journal entries of this distribution are already posted to SAP."))
         # an account fixed on the salary rule after a failed attempt is taken into account
         self._refresh_journal_accounts(entries.salary_rule_id)
-        # posting date may have been changed after a failed attempt
+        # posting date / document type may have been changed after a failed attempt
         entries.write({"posting_date": self.sap_posting_date or self.date_end})
+        for entry in entries:
+            entry.write(self._sap_document_vals(entry.salary_rule_id))
         return entries.action_post()
 
     def _refresh_journal_accounts(self, rules):

@@ -1,10 +1,15 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
-# SAP B1 field lengths (OJDT / JDT1)
+# SAP B1 field lengths (OJDT / JDT1, OPCH / PCH1)
 MEMO_SIZE = 50
 REFERENCE_SIZE = 100
 REFERENCE3_SIZE = 27
+COMMENTS_SIZE = 254
+NUM_AT_CARD_SIZE = 100
+ITEM_DESCRIPTION_SIZE = 100
+
+DOC_TYPES = [("voucher", "Journal Voucher"), ("ap_invoice", "AP Invoice")]
 
 
 class SapJournalEntry(models.Model):
@@ -19,6 +24,9 @@ class SapJournalEntry(models.Model):
         "salary.distribution", string="Distribution", required=True, ondelete="restrict", index=True
     )
     salary_rule_id = fields.Many2one("hr.salary.rule", string="Salary Rule", required=True)
+    doc_type = fields.Selection(DOC_TYPES, string="SAP Document", default="voucher", required=True,
+                                help="Journal Voucher (JournalVouchersService_Add) or AP Invoice (PurchaseInvoices).")
+    supplier_code = fields.Char(string="Supplier Code", help="SAP B1 business partner code of the AP invoice.")
     connection_id = fields.Many2one("sap.b1.connection", string="SAP Login")
     company_id = fields.Many2one(related="distribution_id.company_id", store=True)
     currency_id = fields.Many2one(related="distribution_id.currency_id")
@@ -33,8 +41,9 @@ class SapJournalEntry(models.Model):
         required=True,
         tracking=True,
     )
-    sap_jdt_num = fields.Char(string="SAP Transaction No.", tracking=True, help="JdtNum of the journal entry in SAP.")
-    sap_number = fields.Char(string="SAP Number")
+    sap_jdt_num = fields.Char(string="SAP Doc Entry", tracking=True,
+                              help="DocEntry of the AP invoice in SAP (journal vouchers return no number).")
+    sap_number = fields.Char(string="SAP Doc Number", help="DocNum of the AP invoice in SAP.")
     posted_date = fields.Datetime(readonly=True)
     error_message = fields.Text()
     log_ids = fields.Many2many("sap.b1.api.log", compute="_compute_log_ids", string="API Logs")
@@ -73,32 +82,52 @@ class SapJournalEntry(models.Model):
     # ------------------------------------------------------------------
     # Payload
     # ------------------------------------------------------------------
-    def _prepare_payload(self):
+    def _get_connection(self):
         self.ensure_one()
         connection = self.connection_id or self.env["sap.b1.connection"].search(
             [("company_id", "=", self.company_id.id)], limit=1)
         if not connection:
             raise UserError(_("No active SAP B1 login is configured."))
-        lines = []
+        return connection
+
+    def _check_lines(self):
+        self.ensure_one()
         for line in self.line_ids:
             if line.missing_account:
                 raise UserError(_("%(entry)s: the line %(line)s has no GL Account Code or SYS Code.",
                                   entry=self.name, line=line.gl_name))
-            vals = {
+        if not self.line_ids:
+            raise UserError(_("%s has no journal line.", self.name))
+
+    def _dimension_vals(self, connection, line):
+        vals = {}
+        if connection.send_project and line.project_code:
+            vals["ProjectCode"] = line.project_code
+        if connection.sbu_field != "none" and line.sbu_code:
+            vals[connection.sbu_field] = line.sbu_code
+        return vals
+
+    def _prepare_payload(self):
+        self.ensure_one()
+        connection = self._get_connection()
+        self._check_lines()
+        if self.doc_type == "ap_invoice":
+            return self._prepare_ap_invoice_payload(connection)
+        return self._prepare_voucher_payload(connection)
+
+    def _prepare_voucher_payload(self, connection):
+        """JournalVouchersService_Add: the journal entry is added as a journal voucher in SAP."""
+        lines = []
+        for line in self.line_ids:
+            lines.append({
                 "AccountCode": line.sys_code,
                 "Debit": round(line.debit, 2),
                 "Credit": round(line.credit, 2),
                 "LineMemo": (line.gl_name or "")[:MEMO_SIZE],
-            }
-            if connection.send_project and line.project_code:
-                vals["ProjectCode"] = line.project_code
-            if connection.sbu_field != "none" and line.sbu_code:
-                vals[connection.sbu_field] = line.sbu_code
-            lines.append(vals)
-        if not lines:
-            raise UserError(_("%s has no journal line.", self.name))
+                **self._dimension_vals(connection, line),
+            })
         date = fields.Date.to_string(self.posting_date)
-        return {
+        return {"JournalVoucher": {"JournalEntry": {
             "ReferenceDate": date,
             "DueDate": date,
             "TaxDate": date,
@@ -107,16 +136,46 @@ class SapJournalEntry(models.Model):
             "Reference2": (self.salary_rule_id.code or "")[:REFERENCE_SIZE],
             "Reference3": self.reference[:REFERENCE3_SIZE],
             "JournalEntryLines": lines,
+        }}}
+
+    def _prepare_ap_invoice_payload(self, connection):
+        """PurchaseInvoices (service type): one document line per journal line except the payable side,
+        which SAP replaces by the supplier account."""
+        if not (self.supplier_code or "").strip():
+            raise UserError(_("%s is an AP invoice without Supplier Code.", self.name))
+        lines = []
+        for line in self.line_ids.filtered(lambda l: not l.is_payable and l.special_side != "credit"):
+            lines.append({
+                "AccountCode": line.sys_code,
+                "Price": round(line.debit - line.credit, 2),
+                "ItemDescription": (line.gl_name or "")[:ITEM_DESCRIPTION_SIZE],
+                **self._dimension_vals(connection, line),
+            })
+        if not lines:
+            raise UserError(_("%s has no AP invoice line.", self.name))
+        date = fields.Date.to_string(self.posting_date)
+        return {
+            "CardCode": self.supplier_code.strip(),
+            "DocType": "dDocument_Service",
+            "DocDate": date,
+            "DocDueDate": date,
+            "TaxDate": date,
+            "NumAtCard": self.reference[:NUM_AT_CARD_SIZE],
+            "Comments": ("%s - %s" % (self.distribution_id.name or "", self.memo or ""))[:COMMENTS_SIZE],
+            "DocumentLines": lines,
         }
 
     # ------------------------------------------------------------------
     # Posting
     # ------------------------------------------------------------------
     def _find_in_sap(self):
-        """Return the SAP journal entry already created for this key (lost answer, double click ...)."""
+        """Return the SAP AP invoice already created for this key (lost answer, double click ...).
+        Journal vouchers cannot be searched in the Service Layer."""
         self.ensure_one()
+        if self.doc_type != "ap_invoice":
+            return None
         result = self.connection_id._request(
-            "JournalEntries?$select=JdtNum,Number&$filter=Reference3 eq '%s'" % self.reference,
+            "PurchaseInvoices?$select=DocEntry,DocNum&$filter=NumAtCard eq '%s'" % self.reference,
             "GET", res_model=self._name, res_id=self.id, note=_("Duplicate check"),
         )
         if result["ok"] and isinstance(result["data"], dict) and result["data"].get("value"):
@@ -135,9 +194,9 @@ class SapJournalEntry(models.Model):
             if existing:
                 entry._set_posted(existing, _("Already in SAP, linked without posting again."))
                 continue
+            endpoint = "PurchaseInvoices" if entry.doc_type == "ap_invoice" else "JournalVouchersService_Add"
             result = entry.connection_id._request(
-                "JournalEntries", "POST", payload, res_model=entry._name, res_id=entry.id,
-                note=entry.name,
+                endpoint, "POST", payload, res_model=entry._name, res_id=entry.id, note=entry.name,
             )
             if result["ok"]:
                 entry._set_posted(result["data"] or {})
@@ -146,14 +205,21 @@ class SapJournalEntry(models.Model):
                 entry.message_post(body=_("SAP posting failed: %s", result.get("error")))
 
     def _set_posted(self, data, note=None):
+        data = data if isinstance(data, dict) else {}
         self.write({
             "state": "posted",
-            "sap_jdt_num": str(data.get("JdtNum") or ""),
-            "sap_number": str(data.get("Number") or ""),
+            "sap_jdt_num": str(data.get("DocEntry") or data.get("JdtNum") or ""),
+            "sap_number": str(data.get("DocNum") or data.get("Number") or ""),
             "posted_date": fields.Datetime.now(),
             "error_message": False,
         })
-        self.message_post(body=note or _("Posted to SAP B1, transaction %s.", self.sap_jdt_num))
+        if note:
+            body = note
+        elif self.doc_type == "ap_invoice":
+            body = _("AP invoice created in SAP B1, document %s.", self.sap_number or self.sap_jdt_num)
+        else:
+            body = _("Journal voucher added in SAP B1.")
+        self.message_post(body=body)
 
     def action_post(self):
         self._post()
@@ -168,7 +234,7 @@ class SapJournalEntry(models.Model):
             "params": {
                 "type": "warning" if failed else "success",
                 "title": _("SAP B1 posting"),
-                "message": _("%(posted)s journal entries posted, %(failed)s failed.",
+                "message": _("%(posted)s documents posted, %(failed)s failed.",
                              posted=len(posted), failed=len(failed)),
                 "sticky": bool(failed),
                 "next": {"type": "ir.actions.client", "tag": "soft_reload"},

@@ -30,7 +30,7 @@ class SapConnection(models.Model):
     company_id = fields.Many2one("res.company", default=lambda self: self.env.company, required=True)
 
     base_url = fields.Char(
-        string="Service Layer URL", required=True, default="https://sap-server:50000/b1s/v1", tracking=True
+        string="Service Layer URL", required=True, default="https://sap-server:50000/b1s/v2", tracking=True
     )
     company_db = fields.Char(string="Company DB", required=True, tracking=True, help="e.g. PBSS_LIVE")
     username = fields.Char(string="SAP Username", required=True, tracking=True)
