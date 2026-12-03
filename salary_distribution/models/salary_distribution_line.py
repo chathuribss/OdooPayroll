@@ -59,4 +59,7 @@ class SalaryDistributionJournal(models.Model):
     project_code = fields.Char(string="Project")
     sbu_code = fields.Char(string="SBU")
     is_payable = fields.Boolean(string="Payable Line")
+    special_side = fields.Selection(
+        [("debit", "Special Debit"), ("credit", "Special Credit")],
+        string="Special Account", help="Line of a salary rule with a Special Account Policy.")
     currency_id = fields.Many2one(related="distribution_id.currency_id")

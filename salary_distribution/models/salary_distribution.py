@@ -245,6 +245,24 @@ class SalaryDistribution(models.Model):
         for rule, dist_type, dept_amounts in self._get_rule_department_amounts(journal_lines):
             remarks = "%s %s" % (rule.name, period)
             total = sum(dept_amounts.values())
+            if rule._has_distribution_special_accounts():
+                # special account policy: two lines on the special debit / credit accounts
+                for side in ("debit", "credit"):
+                    sequence += 1
+                    vals_list.append({
+                        **self._account_vals(*rule._get_distribution_special_account(side), rule.name),
+                        "department_id": False,
+                        "project_code": rule.dist_payable_project_code or "",
+                        "sbu_code": rule.dist_payable_sbu_code or "",
+                        "special_side": side,
+                        **self._debit_credit(total, debit_side=side == "debit"),
+                        "distribution_id": self.id,
+                        "sequence": sequence,
+                        "salary_rule_id": rule.id,
+                        "dist_type": dist_type,
+                        "remarks": remarks,
+                    })
+                continue
             payable_vals = {
                 **self._account_vals(
                     *rule._get_distribution_payable_account(),

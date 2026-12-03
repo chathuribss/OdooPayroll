@@ -75,7 +75,9 @@ class SalaryDistribution(models.Model):
     def _refresh_journal_accounts(self, rules):
         for line in self.journal_line_ids.filtered(lambda l: l.salary_rule_id in rules):
             rule = line.salary_rule_id
-            if line.is_payable:
+            if line.special_side:
+                vals = self._account_vals(*rule._get_distribution_special_account(line.special_side), line.gl_name)
+            elif line.is_payable:
                 vals = self._account_vals(*rule._get_distribution_payable_account(), line.gl_name)
             else:
                 vals = self._account_vals(*rule._get_distribution_account(line.department_id), line.gl_name)

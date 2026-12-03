@@ -1,6 +1,6 @@
 {
     "name": "SAP B1 Integration",
-    "version": "17.0.1.0.0",
+    "version": "17.0.1.0.1",
     "category": "Accounting/Accounting",
     "sequence": 2,
     "summary": "Post the salary distribution journal entries to SAP Business One (Service Layer)",

@@ -16,6 +16,13 @@
                             <field name="dist_ap_invoice" widget="boolean_toggle" invisible="not dist_include"/>
                             <field name="dist_supplier_code" placeholder="e.g. V00012"
                                    invisible="not dist_include or not dist_ap_invoice" required="dist_ap_invoice"/>
+                            <field name="dist_special_account" widget="boolean_toggle" invisible="not dist_include"/>
+                        </group>
+                        <group invisible="not dist_include or not dist_special_account" string="Special Accounts">
+                            <field name="dist_special_debit_gl_code" placeholder="e.g. 205410" required="dist_special_account"/>
+                            <field name="dist_special_debit_sys_code" placeholder="e.g. _SYS00000002354" required="dist_special_account"/>
+                            <field name="dist_special_credit_gl_code" placeholder="e.g. 205320" required="dist_special_account"/>
+                            <field name="dist_special_credit_sys_code" placeholder="e.g. _SYS00000000704" required="dist_special_account"/>
                         </group>
                         <group invisible="not dist_include" string="Default Account (all departments)">
                             <field name="dist_gl_code" placeholder="e.g. 601110"/>
@@ -83,6 +90,11 @@
                 <field name="dist_no_department" widget="boolean_toggle" string="Single Entry" readonly="not dist_include"/>
                 <field name="dist_ap_invoice" widget="boolean_toggle" readonly="not dist_include"/>
                 <field name="dist_supplier_code" readonly="not dist_ap_invoice" required="dist_ap_invoice"/>
+                <field name="dist_special_account" widget="boolean_toggle" string="Special Accounts" readonly="not dist_include" optional="show"/>
+                <field name="dist_special_debit_gl_code" readonly="not dist_special_account" optional="hide"/>
+                <field name="dist_special_debit_sys_code" readonly="not dist_special_account" optional="hide"/>
+                <field name="dist_special_credit_gl_code" readonly="not dist_special_account" optional="hide"/>
+                <field name="dist_special_credit_sys_code" readonly="not dist_special_account" optional="hide"/>
                 <field name="dist_gl_code" readonly="not dist_include"/>
                 <field name="dist_sys_code" readonly="not dist_include"/>
                 <field name="dist_department_account_ids" string="Exceptions" widget="many2many_tags" readonly="1" optional="show"/>
@@ -105,6 +117,7 @@
                 <filter string="Apply Distribution Rules" name="dist_apply_split" domain="[('dist_apply_split', '=', True)]"/>
                 <filter string="Single Entry" name="dist_no_department" domain="[('dist_no_department', '=', True)]"/>
                 <filter string="AP Invoice" name="dist_ap_invoice" domain="[('dist_ap_invoice', '=', True)]"/>
+                <filter string="Special Account Policy" name="dist_special_account" domain="[('dist_special_account', '=', True)]"/>
             </xpath>
         </field>
     </record>

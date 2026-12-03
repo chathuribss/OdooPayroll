@@ -36,6 +36,17 @@ class HrSalaryRule(models.Model):
         string="Supplier Code",
         help="SAP B1 supplier (business partner) code of the AP invoice, e.g. V00012.",
     )
+    dist_special_account = fields.Boolean(
+        string="Special Account Policy",
+        default=False,
+        help="The journal entry of this salary rule has two lines only, on the special debit and credit "
+        "accounts below, for the batch total. Used when the filled accounts are complete; otherwise the "
+        "normal department / payable lines are used.",
+    )
+    dist_special_debit_gl_code = fields.Char(string="Debit GL Account Code", help="e.g. 205410")
+    dist_special_debit_sys_code = fields.Char(string="Debit SYS Code", help="e.g. _SYS00000002354")
+    dist_special_credit_gl_code = fields.Char(string="Credit GL Account Code", help="e.g. 205320")
+    dist_special_credit_sys_code = fields.Char(string="Credit SYS Code", help="e.g. _SYS00000000704")
     dist_type = fields.Selection(
         [
             ("auto", "Automatic (by Category)"),
@@ -120,6 +131,21 @@ class HrSalaryRule(models.Model):
                 return False
             return department not in restricted or employee in employees
         return keep
+
+    def _has_distribution_special_accounts(self):
+        """True when the Special Account Policy is on and its debit and credit accounts are filled."""
+        self.ensure_one()
+        return bool(self.dist_special_account and all(
+            (code or "").strip() for code in (
+                self.dist_special_debit_gl_code, self.dist_special_debit_sys_code,
+                self.dist_special_credit_gl_code, self.dist_special_credit_sys_code)))
+
+    def _get_distribution_special_account(self, side):
+        """Return (gl_code, sys_code) of the special "debit" or "credit" account."""
+        self.ensure_one()
+        if side == "debit":
+            return self.dist_special_debit_gl_code, self.dist_special_debit_sys_code
+        return self.dist_special_credit_gl_code, self.dist_special_credit_sys_code
 
     def _get_distribution_payable_account(self):
         """Return (gl_code, sys_code) of the payable line of this rule."""
