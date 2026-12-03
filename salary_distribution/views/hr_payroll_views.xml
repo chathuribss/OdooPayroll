@@ -13,6 +13,9 @@
                             <field name="dist_type" invisible="not dist_include"/>
                             <field name="dist_apply_split" widget="boolean_toggle" invisible="not dist_include"/>
                             <field name="dist_no_department" widget="boolean_toggle" invisible="not dist_include"/>
+                            <field name="dist_ap_invoice" widget="boolean_toggle" invisible="not dist_include"/>
+                            <field name="dist_supplier_code" placeholder="e.g. V00012"
+                                   invisible="not dist_include or not dist_ap_invoice" required="dist_ap_invoice"/>
                         </group>
                         <group invisible="not dist_include" string="Default Account (all departments)">
                             <field name="dist_gl_code" placeholder="e.g. 601110"/>
@@ -78,6 +81,8 @@
                 <field name="dist_type" readonly="not dist_include"/>
                 <field name="dist_apply_split" widget="boolean_toggle" string="Apply Distribution Rules" readonly="not dist_include"/>
                 <field name="dist_no_department" widget="boolean_toggle" string="Single Entry" readonly="not dist_include"/>
+                <field name="dist_ap_invoice" widget="boolean_toggle" readonly="not dist_include"/>
+                <field name="dist_supplier_code" readonly="not dist_ap_invoice" required="dist_ap_invoice"/>
                 <field name="dist_gl_code" readonly="not dist_include"/>
                 <field name="dist_sys_code" readonly="not dist_include"/>
                 <field name="dist_department_account_ids" string="Exceptions" widget="many2many_tags" readonly="1" optional="show"/>
@@ -99,6 +104,7 @@
                 <separator/>
                 <filter string="Apply Distribution Rules" name="dist_apply_split" domain="[('dist_apply_split', '=', True)]"/>
                 <filter string="Single Entry" name="dist_no_department" domain="[('dist_no_department', '=', True)]"/>
+                <filter string="AP Invoice" name="dist_ap_invoice" domain="[('dist_ap_invoice', '=', True)]"/>
             </xpath>
         </field>
     </record>

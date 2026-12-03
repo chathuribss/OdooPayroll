@@ -101,6 +101,14 @@ class SalaryDistribution(models.Model):
                         for line in missing
                     })),
                 ))
+            no_supplier = rec.journal_line_ids.salary_rule_id.filtered(
+                lambda r: r.dist_ap_invoice and not (r.dist_supplier_code or "").strip())
+            if no_supplier:
+                raise UserError(_(
+                    "These salary rules are AP invoices without a Supplier Code:\n%s\n\n"
+                    "Set the Supplier Code on the salary rule.",
+                    "\n".join("- %s" % name for name in sorted(no_supplier.mapped("name"))),
+                ))
             rec.state = "validated"
 
     def action_reset_draft(self):
@@ -443,10 +451,13 @@ class SalaryDistribution(models.Model):
                 '<div class="o_sd_entry"><div class="o_sd_entry_head o_sd_entry_%s">'
                 '<span class="o_sd_entry_no">%s</span><span class="o_sd_entry_name">%s</span>'
                 '<span class="o_sd_badge o_sd_badge_%s">%s</span>'
-                '<span class="o_sd_entry_remark">%s</span>'
+                '%s<span class="o_sd_entry_remark">%s</span>'
                 '<span class="o_sd_entry_status %s"><i class="fa %s"></i> %s</span></div>'
             ) % (
-                dist_type, index, rule.name, dist_type, type_labels.get(dist_type, ""), lines[0].remarks,
+                dist_type, index, rule.name, dist_type, type_labels.get(dist_type, ""),
+                Markup('<span class="o_sd_badge o_sd_badge_ap">%s</span>') % (
+                    _("AP Invoice: %s", rule.dist_supplier_code or _("No Supplier"))) if rule.dist_ap_invoice else "",
+                lines[0].remarks,
                 "o_sd_ok" if balanced else "o_sd_ko",
                 "fa-check-circle" if balanced else "fa-exclamation-triangle",
                 _("Missing Account Code") if missing else _("Balanced") if balanced else _("Not Balanced"),

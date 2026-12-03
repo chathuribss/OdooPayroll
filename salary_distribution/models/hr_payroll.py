@@ -27,6 +27,15 @@ class HrSalaryRule(models.Model):
         help="The journal entry of this salary rule has only two lines: the rule account and the payable, "
         "for the batch total, instead of one line per department.",
     )
+    dist_ap_invoice = fields.Boolean(
+        string="AP Invoice",
+        default=False,
+        help="This salary rule goes to SAP as an AP invoice of the supplier instead of a journal entry.",
+    )
+    dist_supplier_code = fields.Char(
+        string="Supplier Code",
+        help="SAP B1 supplier (business partner) code of the AP invoice, e.g. V00012.",
+    )
     dist_type = fields.Selection(
         [
             ("auto", "Automatic (by Category)"),
