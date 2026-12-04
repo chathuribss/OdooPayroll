@@ -11,6 +11,7 @@
                         <group>
                             <field name="dist_include" widget="boolean_toggle"/>
                             <field name="dist_type" invisible="not dist_include"/>
+                            <field name="dist_hide_summary" widget="boolean_toggle" invisible="not dist_include"/>
                             <field name="dist_apply_split" widget="boolean_toggle" invisible="not dist_include"/>
                             <field name="dist_no_department" widget="boolean_toggle" invisible="not dist_include"/>
                             <field name="dist_ap_invoice" widget="boolean_toggle" invisible="not dist_include"/>
@@ -86,6 +87,7 @@
                 <field name="category_id" readonly="1"/>
                 <field name="dist_include" widget="boolean_toggle" string="Include"/>
                 <field name="dist_type" readonly="not dist_include"/>
+                <field name="dist_hide_summary" widget="boolean_toggle" readonly="not dist_include" optional="show"/>
                 <field name="dist_apply_split" widget="boolean_toggle" string="Apply Distribution Rules" readonly="not dist_include"/>
                 <field name="dist_no_department" widget="boolean_toggle" string="Single Entry" readonly="not dist_include"/>
                 <field name="dist_ap_invoice" widget="boolean_toggle" readonly="not dist_include"/>
@@ -118,6 +120,7 @@
                 <filter string="Single Entry" name="dist_no_department" domain="[('dist_no_department', '=', True)]"/>
                 <filter string="AP Invoice" name="dist_ap_invoice" domain="[('dist_ap_invoice', '=', True)]"/>
                 <filter string="Special Account Policy" name="dist_special_account" domain="[('dist_special_account', '=', True)]"/>
+                <filter string="Hidden in Summary" name="dist_hide_summary" domain="[('dist_hide_summary', '=', True)]"/>
             </xpath>
         </field>
     </record>

@@ -55,17 +55,23 @@ class SalaryDistribution(models.Model):
         if self.batch_id and not self.name:
             self.name = _("Distribution - %s", self.batch_id.name)
 
-    @api.depends("line_ids.amount", "line_ids.dist_type", "line_ids.is_reallocated")
+    @api.depends("line_ids.amount", "line_ids.dist_type", "line_ids.is_reallocated",
+                 "line_ids.salary_rule_id.dist_hide_summary")
     def _compute_totals(self):
         for rec in self:
-            lines = rec.line_ids
-            rec.employee_count = len(lines.employee_id)
+            rec.employee_count = len(rec.line_ids.employee_id)
+            lines = rec._get_summary_lines()
             rec.department_count = len(set(lines.mapped(lambda l: l.department_id.id)))
             rec.total_earning = sum(lines.filtered(lambda l: l.dist_type == "earning").mapped("amount"))
             rec.total_deduction = sum(lines.filtered(lambda l: l.dist_type == "deduction").mapped("amount"))
             rec.total_reallocated = sum(lines.filtered("is_reallocated").mapped("amount"))
 
-    @api.depends("line_ids", "journal_line_ids")
+    def _get_summary_lines(self):
+        """Lines shown in the Summary: without the salary rules hidden in the summary."""
+        self.ensure_one()
+        return self.line_ids.filtered(lambda l: not l.salary_rule_id.dist_hide_summary)
+
+    @api.depends("line_ids", "journal_line_ids", "line_ids.salary_rule_id.dist_hide_summary")
     def _compute_html(self):
         for rec in self:
             rec.summary_html = rec._render_summary_html() if rec.line_ids else False
@@ -340,10 +346,11 @@ class SalaryDistribution(models.Model):
             result.append((rule, types[rule], ordered))
         return result
 
-    def _get_departments(self):
-        departments = self.line_ids.mapped("department_id")
+    def _get_departments(self, lines=None):
+        lines = self.line_ids if lines is None else lines
+        departments = lines.mapped("department_id")
         result = sorted(departments, key=self._department_order)
-        if any(not line.department_id for line in self.line_ids):
+        if any(not line.department_id for line in lines):
             result.append(self.env["hr.department"])
         return result
 
@@ -358,7 +365,7 @@ class SalaryDistribution(models.Model):
 
     def _get_reallocation_flow(self):
         flow = defaultdict(lambda: {"amount": 0.0, "employees": set()})
-        for line in self.line_ids.filtered("is_reallocated"):
+        for line in self._get_summary_lines().filtered("is_reallocated"):
             key = (line.home_department_id, line.department_id, line.dist_type)
             flow[key]["amount"] += line.amount
             flow[key]["employees"].add(line.employee_id.id)
@@ -377,8 +384,9 @@ class SalaryDistribution(models.Model):
 
     def _render_summary_html(self):
         self.ensure_one()
-        departments = self._get_departments()
-        rows = self._get_rule_department_amounts()
+        summary_lines = self._get_summary_lines()
+        departments = self._get_departments(summary_lines)
+        rows = self._get_rule_department_amounts(summary_lines)
         currency = self.currency_id.symbol or ""
 
         cards = [
@@ -567,7 +575,8 @@ class SalaryDistribution(models.Model):
 
         # Rule x department matrix
         sheet = workbook.add_worksheet(_("Summary"))
-        departments = self._get_departments()
+        summary_lines = self._get_summary_lines()
+        departments = self._get_departments(summary_lines)
         sheet.set_column(0, 0, 32)
         sheet.set_column(1, len(departments) + 1, 16)
         sheet.write(0, 0, _("Salary Rules by Department"), title)
@@ -577,7 +586,7 @@ class SalaryDistribution(models.Model):
         sheet.write(2, len(departments) + 1, _("Total"), head)
         row = 3
         for dist_type, label in (("earning", _("Earnings")), ("deduction", _("Deductions"))):
-            section_rows = [(r, a) for r, t, a in self._get_rule_department_amounts() if t == dist_type]
+            section_rows = [(r, a) for r, t, a in self._get_rule_department_amounts(summary_lines) if t == dist_type]
             if not section_rows:
                 continue
             sheet.merge_range(row, 0, row, len(departments) + 1, label, section)

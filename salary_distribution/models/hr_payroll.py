@@ -15,6 +15,13 @@ class HrSalaryRule(models.Model):
         help="Only the salary rules with this option get a journal entry in the distribution. "
         "Leave it off for rules like Gross, Net ...",
     )
+    dist_hide_summary = fields.Boolean(
+        string="Hide in Summary",
+        default=False,
+        help="Leave this salary rule out of the Summary of the distributions (Salary Rules by Department, "
+        "Total Earnings, Total Deductions, Net Cost, Re-allocated) and of the Excel Summary sheet. "
+        "Its journal entry, employee details and SAP posting are not changed.",
+    )
     dist_apply_split = fields.Boolean(
         string="Apply Distribution Rules",
         default=False,
