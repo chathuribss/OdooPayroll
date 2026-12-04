@@ -584,20 +584,39 @@ class SalaryDistribution(models.Model):
         for col, department in enumerate(departments, start=1):
             sheet.write(2, col, self._department_label(department), head)
         sheet.write(2, len(departments) + 1, _("Total"), head)
+        net_fmt = workbook.add_format({"num_format": "#,##0.00", "border": 1, "bold": True,
+                                       "bg_color": "#714B67", "font_color": "#FFFFFF"})
+        net_label = workbook.add_format({"bold": True, "border": 1, "bg_color": "#714B67", "font_color": "#FFFFFF"})
+        total_col = len(departments) + 1
+        net_by_department = defaultdict(float)
+        rule_rows = self._get_rule_department_amounts(summary_lines)
         row = 3
         for dist_type, label in (("earning", _("Earnings")), ("deduction", _("Deductions"))):
-            section_rows = [(r, a) for r, t, a in self._get_rule_department_amounts(summary_lines) if t == dist_type]
+            section_rows = [(r, a) for r, t, a in rule_rows if t == dist_type]
             if not section_rows:
                 continue
-            sheet.merge_range(row, 0, row, len(departments) + 1, label, section)
+            sheet.merge_range(row, 0, row, total_col, label, section)
             row += 1
+            subtotal = defaultdict(float)
             for rule, amounts in section_rows:
                 sheet.write(row, 0, rule.name, text)
                 for col, department in enumerate(departments, start=1):
-                    sheet.write_number(row, col, amounts.get(department, 0.0), money)
-                sheet.write_number(row, len(departments) + 1, sum(amounts.values()), money_bold)
+                    amount = amounts.get(department, 0.0)
+                    subtotal[department] += amount
+                    sheet.write_number(row, col, amount, money)
+                sheet.write_number(row, total_col, sum(amounts.values()), money_bold)
                 row += 1
-            row += 1
+            sign = 1 if dist_type == "earning" else -1
+            sheet.write(row, 0, _("Total %s", label), bold)
+            for col, department in enumerate(departments, start=1):
+                sheet.write_number(row, col, subtotal[department], money_bold)
+                net_by_department[department] += sign * subtotal[department]
+            sheet.write_number(row, total_col, sum(subtotal.values()), money_bold)
+            row += 2
+        sheet.write(row, 0, _("Net Cost"), net_label)
+        for col, department in enumerate(departments, start=1):
+            sheet.write_number(row, col, net_by_department[department], net_fmt)
+        sheet.write_number(row, total_col, sum(net_by_department.values()), net_fmt)
 
         # Employee details
         sheet = workbook.add_worksheet(_("Details"))
